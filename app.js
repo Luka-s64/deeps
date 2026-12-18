@@ -47,6 +47,7 @@ const I = {
   chevL: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
   dots: '<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>',
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  minus: '<svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
   flame: '<svg viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.6 1 2.6 2 3 0-3 0-5.5 1-8.5z" fill="currentColor" stroke="none"/></svg>',
   qr: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',
@@ -98,6 +99,17 @@ function bestSet(exId) {
   return best;
 }
 const fmtSet = (id, s) => { const t = exType(id); return t === 'w' ? `${kg(s.w)} kg × ${s.r}` : t === 'r' ? `${s.r} reps` : t === 's' ? `${s.r} s` : 'fait'; };
+const agoShort = ts => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / DAY); return d <= 0 ? 'auj.' : d === 1 ? 'hier' : `${d} j`; };
+function statBlock(label, id, sets, extra) {
+  if (!sets?.length) return `<div class="stat"><span>${label}</span><b>—</b><em>pas encore</em></div>`;
+  const t = exType(id), reps = sets.map(s => s.r + (s.fail ? '⚡' : '')).join(' · ');
+  let big, small;
+  if (t === 'w') { const ws = [...new Set(sets.map(s => s.w))].sort((a, b) => a - b); big = ws.length > 1 ? `${kg(ws[0])}–${kg(ws[ws.length - 1])}` : kg(ws[0]); big += '<small>kg</small>'; small = `${reps} reps`; }
+  else if (t === 's') { big = `${Math.max(...sets.map(s => s.r))}<small>s</small>`; small = `${reps} s`; }
+  else { big = `${Math.max(...sets.map(s => s.r))}<small>reps</small>`; small = reps; }
+  if (extra === 'record') small = t === 'w' ? `× ${sets[0].r} reps` : 'meilleure série';
+  return `<div class="stat ${extra === 'record' ? 'rec' : ''}"><span>${label}</span><b>${big}</b><em>${esc(small)}</em></div>`;
+}
 const setsLine = (id, sets) => { const t = exType(id); return t === 'c' ? 'fait' : sets.map(s => (t === 'w' ? `${kg(s.w)}×${s.r}` : t === 's' ? `${s.r}s` : `${s.r}`) + (s.fail ? '⚡' : '')).join(' · '); };
 const targetTxt = (id, t) => { const ty = exType(id); if (ty === 'c') return EX[id]?.d || `${t.min} s`; const r = `${t.min}${t.max !== t.min ? '-' + t.max : ''}`; return `${t.sets} × ${r}${ty === 's' ? ' s' : ''}`; };
 function suggestion(exId, target) {
@@ -241,13 +253,27 @@ async function loadAll() {
 
 window.addEventListener('hashchange', () => render());
 let chronoTimer = null;
+const ORDER = ['accueil', 'seance', 'suivi', 'course', 'potes', 'profil', 'programme'];
+let lastRoute = null;
 function render() {
   if (!S.user || !S.profile) return;
+  const nr = (location.hash || '#accueil').slice(1).split('/')[0];
+  const canVT = document.startViewTransition && lastRoute && lastRoute !== nr && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (canVT) {
+    const sub = (location.hash.split('/')[1] ? 1 : 0);
+    document.documentElement.dataset.dir = ORDER.indexOf(nr) >= ORDER.indexOf(lastRoute) || sub ? 'fwd' : 'back';
+    lastRoute = nr;
+    document.startViewTransition(() => renderNow(true));
+    return;
+  }
+  lastRoute = nr; renderNow(false);
+}
+function renderNow(viaVT) {
   clearInterval(chronoTimer);
   const route = (location.hash || '#accueil').slice(1), [r, param] = route.split('/');
   $$('#nav a').forEach(a => { const h = a.getAttribute('href').slice(1); a.classList.toggle('on', h === r || (r === 'seance' && h === 'accueil') || (r === 'programme' && h === 'profil')); });
   const views = { accueil: viewHome, seance: viewWorkout, suivi: viewSuivi, course: viewRun, potes: viewFriends, profil: viewProfile, programme: viewProgram };
-  app.classList.remove('enter'); void app.offsetWidth; app.classList.add('enter');
+  app.classList.remove('enter'); void app.offsetWidth; if (!viaVT) app.classList.add('enter');
   $$('#app > *').forEach(el => el.remove());
   (views[r] || viewHome)(param);
   $$('#app > *').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));
@@ -429,8 +455,8 @@ function viewHome() {
     ${sugs.length || cycleDue ? `<div class="card pad"><div class="kz-h"><h3>Suggestions</h3><span class="muted small">à toi de voir</span></div>
       ${cycleDue ? `<div class="sug"><p>${pr.cycleWeeks || 4} semaines sur le même programme. On change quelques exercices ?</p><div><button class="wpill" id="cycleGo">Voir <i>${I.check}</i></button></div></div>` : ''}
       ${sugs.map((s, i) => `<div class="sug"><p>${esc(s.text)}</p><div><button class="wpill" data-sug="${i}" data-yes>${esc(s.yes)} <i>${I.check}</i></button><button class="link" data-sug="${i}">Non merci</button></div></div>`).join('')}</div>` : ''}
-    ${nx ? `<div class="card pad"><div class="kz-h"><h3>${esc(nx.name)}</h3><span class="muted small">${nx.ex.length} exercices</span></div>
-      <div class="kz-list">${nx.ex.map(e => `<div class="kz-row">${figureSVG(EX[e.exId]?.p, 'mini')}<span>${esc(exName(e.exId))}</span><em>${esc(targetTxt(e.exId, e))}</em></div>`).join('')}</div></div>` : ''}
+    ${nx ? `<div class="card fold-card ${S.foldOpen ? 'open' : ''}"><button class="fold-head" data-fold><div><h3>Voir la séance</h3><span class="muted small">${esc(nx.name)} · ${nx.ex.length} exercices</span></div><span class="chev">${I.down}</span></button>
+      <div class="fold"><div><div class="kz-list">${nx.ex.map(e => `<div class="kz-row">${figureSVG(EX[e.exId]?.p, 'mini')}<span>${esc(exName(e.exId))}</span><em>${esc(targetTxt(e.exId, e))}</em></div>`).join('')}</div></div></div></div>` : ''}
     <div class="quick">
       <button id="otherSess">${I.swap}<span>Autre séance</span></button>
       <button id="joinBtn">${I.qr}<span>Rejoindre</span></button>
@@ -443,6 +469,7 @@ function viewHome() {
   };
   $('#joinBtn').onclick = () => openJoin();
   $('#cycleGo')?.addEventListener('click', openCycle);
+  $('[data-fold]')?.addEventListener('click', e => { S.foldOpen = !S.foldOpen; e.currentTarget.closest('.fold-card').classList.toggle('open', S.foldOpen); });
   $$('[data-sug]').forEach(b => b.onclick = () => {
     const s = S._sugs[+b.dataset.sug]; if (!s) return;
     p.sugDismissed = { ...(p.sugDismissed || {}), [s.k]: Date.now() }; saveProfile();
@@ -549,9 +576,9 @@ function itemHTML(it, just) {
         const timing = S.timer && S.timer.key === it.key && S.timer.i === i;
         return `<div class="setrow ${s.done ? 'done' : ''} ${s.pr ? 'pr' : ''} ${just?.key === it.key && just.i === i ? 'pop' : ''}" data-i="${i}">
         <span class="sn">${i + 1}</span>
-        ${t === 'w' ? `<input inputmode="decimal" data-f="w" value="${s.w === '' ? '' : kg(s.w)}" placeholder="kg">` : ''}
+        ${t === 'w' ? `<input inputmode="decimal" data-f="w" value="${s.w === '' ? '' : kg(s.w)}" placeholder="${last?.sets[i] ? kg(last.sets[i].w) : 'kg'}">` : ''}
         ${t === 's' ? (timing ? `<button class="timer on" data-timer-btn><span data-timer>0 s</span><small>Stop</small></button>` : `<div class="tin"><input inputmode="numeric" data-f="r" value="${s.r}" placeholder="${it.target.min}-${it.target.max}"><button class="tplay" data-timer-btn aria-label="Chrono">${I.play}</button></div>`)
-          : `<input inputmode="numeric" data-f="r" value="${s.r}" placeholder="${it.target.min}${it.target.max !== it.target.min ? '-' + it.target.max : ''}">`}
+          : `<input inputmode="numeric" data-f="r" value="${s.r}" placeholder="${last?.sets[i] ? last.sets[i].r : it.target.min + (it.target.max !== it.target.min ? '-' + it.target.max : '')}">`}
         ${t !== 's' ? `<button class="failbtn ${s.fail ? 'on' : ''}" data-fail>échec</button>` : ''}
         <button class="ok" data-ok aria-label="Valider">${I.check}</button></div>`;
       }).join('')}</div>`;
@@ -559,13 +586,13 @@ function itemHTML(it, just) {
     <div class="exbody">
       <div class="figpanel">${figureSVG(e.p, 'big iri')}${e.fail && t !== 'c' ? '<span class="tag">échec possible sur la dernière série</span>' : ''}</div>
       ${t !== 'c' ? `<div class="statpills">
-        <div><span>Dernière fois</span><b>${last ? esc(setsLine(it.exId, last.sets)) : '—'}</b></div>
-        <div><span>Record</span><b class="c-a1">${best ? esc(fmtSet(it.exId, best)) : '—'}</b></div></div>
+        ${statBlock(last ? `Dernière fois · ${agoShort(last.date)}` : 'Dernière fois', it.exId, last?.sets)}
+        ${statBlock('Record', it.exId, best ? [best] : null, 'record')}</div>
         ${sg ? `<p class="hint ${sg.up ? 'up' : ''}">${sg.up ? I.up : I.chevR}<span>${esc(sg.text)}</span></p>` : ''}
         ${stagnates(it.exId) ? `<p class="hint warn">${I.swap}<span>Pas de progrès depuis 3 séances. <button class="link inl" data-alt>Essayer une variante</button></span></p>` : ''}` : ''}
       ${it.exId !== it.orig ? `<p class="muted small">Alternative à ${esc(exName(it.orig))}</p>` : ''}
       ${rows}
-      <div class="exfoot">${t !== 'c' ? `<button class="pill ghost" data-addset>${I.plus}<span>Série</span></button>` : '<span></span>'}<button class="round" data-more aria-label="Plus d’options">${I.dots}</button></div>
+      <div class="exfoot">${t !== 'c' ? `<div class="stepper"><button data-delset aria-label="Retirer une série">${I.minus}</button><span>${it.sets.length} série${it.sets.length > 1 ? 's' : ''}</span><button data-addset aria-label="Ajouter une série">${I.plus}</button></div>` : '<span></span>'}<button class="round" data-more aria-label="Plus d’options">${I.dots}</button></div>
     </div></div>`;
 }
 
@@ -617,7 +644,17 @@ app.addEventListener('click', e => {
     if (!v.r) return toast(exType(it.exId) === 's' ? 'Entre la durée ou lance le chrono' : 'Entre le nombre de répétitions');
     return validateSet(it, i, v);
   }
-  if (e.target.closest('[data-addset]')) { const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l ? l.w : '', r: '', fail: false, done: false }); persistActive(); return renderWList(); }
+  if (e.target.closest('[data-delset]')) {
+    if (it.sets.length <= 1) return toast('Il faut au moins une série');
+    let idx = -1; for (let k = it.sets.length - 1; k >= 0; k--) if (!it.sets[k].done) { idx = k; break; }
+    if (idx < 0) { if (!confirm('Toutes les séries sont validées. Retirer la dernière ?')) return; idx = it.sets.length - 1; }
+    if (S.timer && S.timer.key === it.key) S.timer = null;
+    const row = $(`[data-key="${it.key}"] .setrow[data-i="${idx}"]`);
+    const go = () => { it.sets.splice(idx, 1); persistActive(); pushCoopProgress(); renderWList(); };
+    if (row) { row.classList.add('leaving'); setTimeout(go, 220); } else go();
+    return;
+  }
+  if (e.target.closest('[data-addset]')) { const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l ? l.w : '', r: '', fail: false, done: false }); persistActive(); renderWList(); $(`[data-key="${it.key}"] .setrow[data-i="${it.sets.length - 1}"]`)?.classList.add('entering'); return; }
   const alt = () => pickExercise(id => { const fresh = makeItem({ exId: id, sets: it.target.sets, min: it.target.min, max: it.target.max }); it.exId = id; it.sets = fresh.sets; persistActive(); renderWList(); toast('Alternative : ' + exName(id)); }, [EX[it.exId]?.f], 'Alternatives');
   if (e.target.closest('[data-alt]')) return alt();
   if (e.target.closest('[data-more]')) {
@@ -1114,6 +1151,14 @@ window.addEventListener('hashchange', () => { if (location.hash !== '#programme'
    Solution connue : une fois le clavier fermé, on cache la page une fraction de seconde puis on la
    réaffiche, ce qui oblige iOS à recalculer la vraie hauteur. */
 let maxH = window.innerHeight;
+function safeTop() { const p = document.createElement('div'); p.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden'; document.body.appendChild(p); const h = p.offsetHeight; p.remove(); return h; }
+function adaptNav() {
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  const portrait = matchMedia('(orientation: portrait)').matches, full = portrait ? screen.height : screen.width;
+  // iOS a déjà retiré le bas de l'écran (zone de la barre d'accueil) : inutile d'ajouter une marge en plus
+  document.documentElement.classList.toggle('vp-short', !!standalone && full - window.innerHeight > 30 && safeTop() > 0);
+}
+adaptNav();
 function healViewport() {
   if (document.activeElement?.matches?.('input, select, textarea')) return;
   maxH = Math.max(maxH, window.innerHeight);
@@ -1125,9 +1170,10 @@ function healViewport() {
   document.body.style.display = '';
   app.scrollTop = top;
   maxH = Math.max(maxH, window.innerHeight);
+  adaptNav();
 }
 document.addEventListener('focusout', () => setTimeout(healViewport, 140));
-window.addEventListener('resize', () => { if (!document.activeElement?.matches?.('input, select, textarea')) maxH = Math.max(maxH, window.innerHeight); });
+window.addEventListener('resize', () => { if (!document.activeElement?.matches?.('input, select, textarea')) { maxH = Math.max(maxH, window.innerHeight); adaptNav(); } });
 window.addEventListener('orientationchange', () => { maxH = 0; setTimeout(() => { maxH = window.innerHeight; }, 400); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(healViewport, 200); });
 
