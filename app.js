@@ -545,7 +545,7 @@ function viewWorkout() {
   $('#invite')?.addEventListener('click', createCoop);
   $('#finish').onclick = finishWorkout;
   $('#abandon').onclick = () => { if (confirm('Abandonner sans enregistrer ?')) { leaveCoop(); S.active = null; S.timer = null; persistActive(); location.hash = '#accueil'; } };
-  const add = id => { const it = makeItem({ exId: id, ...defaultTarget(id) }); A.items.push(it); S.openKey = it.key; persistActive(); pushCoopProgress(); renderWList(); setTimeout(() => $(`[data-key="${it.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
+  const add = id => { const it = makeItem({ exId: id, ...defaultTarget(id) }); A.items.push(it); A.askedEnd = false; S.openKey = it.key; persistActive(); pushCoopProgress(); renderWList(); setTimeout(() => $(`[data-key="${it.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 60); };
   $('#addEx').onclick = () => pickExercise(add);
   $('#addCore').onclick = () => pickExercise(add, ['abdos', 'etirements'], 'Abdos et étirements');
 }
@@ -615,9 +615,21 @@ function afterChange(it, i) {
     setTimeout(() => {
       S.openKey = nextIt?.key || null; renderWList();
       if (nextIt) $(`[data-key="${nextIt.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      askFinish();
     }, 650);
   }
   renderWList({ key: it.key, i });
+}
+// Dernière série validée : on propose de terminer la séance (une seule fois)
+function askFinish() {
+  const A = S.active, pr = A ? progress() : null;
+  if (!A || !pr.t || pr.d < pr.t || A.askedEnd) return;
+  A.askedEnd = true; persistActive();
+  modal(`<div class="done">${figureSVG('ohp', 'big iri')}
+    <h2>Dernière série validée !</h2><p class="muted">${pr.t} séries en ${dur((Date.now() - A.start) / 1000)}. On termine la séance ?</p>
+    <button class="btn lime" id="askEnd">Terminer la séance</button>
+    <button class="link" data-close>Continuer encore un peu</button></div>`);
+  $('#askEnd').onclick = () => { closeModal(); setTimeout(finishWorkout, 280); };
 }
 
 app.addEventListener('input', e => {
@@ -654,7 +666,7 @@ app.addEventListener('click', e => {
     if (row) { row.classList.add('leaving'); setTimeout(go, 220); } else go();
     return;
   }
-  if (e.target.closest('[data-addset]')) { const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l ? l.w : '', r: '', fail: false, done: false }); persistActive(); renderWList(); $(`[data-key="${it.key}"] .setrow[data-i="${it.sets.length - 1}"]`)?.classList.add('entering'); return; }
+  if (e.target.closest('[data-addset]')) { const l = it.sets[it.sets.length - 1]; it.sets.push({ w: l ? l.w : '', r: '', fail: false, done: false }); S.active.askedEnd = false; persistActive(); renderWList(); $(`[data-key="${it.key}"] .setrow[data-i="${it.sets.length - 1}"]`)?.classList.add('entering'); return; }
   const alt = () => pickExercise(id => { const fresh = makeItem({ exId: id, sets: it.target.sets, min: it.target.min, max: it.target.max }); it.exId = id; it.sets = fresh.sets; persistActive(); renderWList(); toast('Alternative : ' + exName(id)); }, [EX[it.exId]?.f], 'Alternatives');
   if (e.target.closest('[data-alt]')) return alt();
   if (e.target.closest('[data-more]')) {

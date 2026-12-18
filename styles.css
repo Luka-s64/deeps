@@ -498,3 +498,5 @@ html[data-dir=back]::view-transition-new(root) { animation-name: vt-in-back; }
 #nav { padding-top: 5px; }
 html.vp-short #nav { padding-bottom: 4px; }
 .stat > span { text-transform: none; letter-spacing: 0; display: block; }
+
+.btn.lime { background: var(--lime); color: #000; }
