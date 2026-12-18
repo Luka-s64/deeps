@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Deeps</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Deeps">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <linearGradient id="iri" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="90"><stop offset="0" stop-color="#8C9EFF"/><stop offset=".38" stop-color="#C59BFF"/><stop offset=".68" stop-color="#F49BD0"/><stop offset="1" stop-color="#FFB98A"/></linearGradient>
+    <linearGradient id="iriH" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="120" y2="0"><stop offset="0" stop-color="#8C9EFF"/><stop offset=".5" stop-color="#F49BD0"/><stop offset="1" stop-color="#FFB98A"/></linearGradient>
+  </defs></svg>
+  <main id="app"><div class="loading">Chargement…</div></main>
+  <nav id="nav" hidden>
+    <a href="#accueil"><svg viewBox="0 0 24 24"><path d="M6 9v6M18 9v6M3 11v2M21 11v2M6 12h12"/></svg><span>Séance</span></a>
+    <a href="#suivi"><svg viewBox="0 0 24 24"><path d="M4 19l5-6 4 3 7-9"/></svg><span>Suivi</span></a>
+    <a href="#course"><svg viewBox="0 0 24 24"><circle cx="14" cy="5" r="2"/><path d="M10 21l2-6 3 3v4M7 12l3-4 4 1 2 3 3 1"/></svg><span>Course</span></a>
+    <a href="#potes"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4"/></svg><span>Potes</span></a>
+    <a href="#profil"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profil</span></a>
+  </nav>
+  <div id="modal" hidden></div>
+  <div id="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
