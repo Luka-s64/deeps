@@ -1,5 +1,5 @@
 // Hors connexion : on prend la dernière version en ligne si possible, sinon la copie en cache (à la salle sans réseau).
-const CACHE = 'deeps-v8';
+const CACHE = 'deeps-v9';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'data.js', 'figures.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });

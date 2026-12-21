@@ -500,3 +500,6 @@ html.vp-short #nav { padding-bottom: 4px; }
 .stat > span { text-transform: none; letter-spacing: 0; display: block; }
 
 .btn.lime { background: var(--lime); color: #000; }
+
+/* Retour arrière : la page réapparaît telle quelle, sans animation */
+#app.calm *, #app.calm *::before, #app.calm *::after { animation: none !important; transition: none !important; }

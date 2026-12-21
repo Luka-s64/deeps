@@ -207,7 +207,14 @@ function confetti(x, y) {
   }
   document.body.appendChild(box); setTimeout(() => box.remove(), 1300);
 }
-function animateIn(root = document) {
+function animateIn(root = document, instant = false) {
+  if (instant) {
+    $$('.ring[data-off]', root).forEach(c => { c.style.strokeDashoffset = c.dataset.off; });
+    $$('[data-h]', root).forEach(b => { b.style.height = Math.max(b.dataset.h > 0 ? 4 : 0, +b.dataset.h) + '%'; });
+    $$('.draw', root).forEach(p => p.classList.add('go'));
+    $$('[data-count]', root).forEach(el => { el._done = true; const dec = +el.dataset.dec; el.textContent = (+el.dataset.count).toLocaleString('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (el.dataset.suf || ''); });
+    return;
+  }
   requestAnimationFrame(() => requestAnimationFrame(() => {
     $$('.ring[data-off]', root).forEach(c => { c.style.strokeDashoffset = c.dataset.off; });
     $$('[data-h]', root).forEach(b => { b.style.height = Math.max(b.dataset.h > 0 ? 4 : 0, +b.dataset.h) + '%'; });
@@ -255,10 +262,21 @@ window.addEventListener('hashchange', () => render());
 let chronoTimer = null;
 const ORDER = ['accueil', 'seance', 'suivi', 'course', 'potes', 'profil', 'programme'];
 let lastRoute = null;
+// Historique de navigation interne : retenir la position de chaque page pour y revenir sans tout recharger
+const navStack = [], scrollPos = {};
+let curHash = null, navMode = 'new';
 function render() {
   if (!S.user || !S.profile) return;
-  const nr = (location.hash || '#accueil').slice(1).split('/')[0];
-  const canVT = document.startViewTransition && lastRoute && lastRoute !== nr && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const h = location.hash || '#accueil';
+  if (h === curHash) navMode = 'same';
+  else {
+    if (curHash) scrollPos[curHash] = app.scrollTop;
+    if (navStack.length > 1 && navStack[navStack.length - 2] === h) { navStack.pop(); navMode = 'back'; }
+    else { navStack.push(h); navMode = 'new'; }
+    curHash = h;
+  }
+  const nr = h.slice(1).split('/')[0];
+  const canVT = navMode === 'new' && document.startViewTransition && lastRoute && lastRoute !== nr && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (canVT) {
     const sub = (location.hash.split('/')[1] ? 1 : 0);
     document.documentElement.dataset.dir = ORDER.indexOf(nr) >= ORDER.indexOf(lastRoute) || sub ? 'fwd' : 'back';
@@ -273,12 +291,16 @@ function renderNow(viaVT) {
   const route = (location.hash || '#accueil').slice(1), [r, param] = route.split('/');
   $$('#nav a').forEach(a => { const h = a.getAttribute('href').slice(1); a.classList.toggle('on', h === r || (r === 'seance' && h === 'accueil') || (r === 'programme' && h === 'profil')); });
   const views = { accueil: viewHome, seance: viewWorkout, suivi: viewSuivi, course: viewRun, potes: viewFriends, profil: viewProfile, programme: viewProgram };
-  app.classList.remove('enter'); void app.offsetWidth; if (!viaVT) app.classList.add('enter');
+  const calm = navMode !== 'new'; // retour arrière ou simple mise à jour : pas d'animations d'entrée
+  const keep = navMode === 'same' ? app.scrollTop : navMode === 'back' ? (scrollPos[curHash] || 0) : 0;
+  app.classList.remove('enter'); void app.offsetWidth; if (!viaVT && !calm) app.classList.add('enter');
+  app.classList.toggle('calm', calm);
   $$('#app > *').forEach(el => el.remove());
   (views[r] || viewHome)(param);
   $$('#app > *').forEach((el, i) => el.style.setProperty('--i', Math.min(i, 10)));
-  app.scrollTop = 0;
-  startFigures(); animateIn(app);
+  app.scrollTop = keep;
+  startFigures(); animateIn(app, calm);
+  if (calm) requestAnimationFrame(() => requestAnimationFrame(() => { app.scrollTop = keep; setTimeout(() => app.classList.remove('calm'), 60); }));
 }
 
 /* ================= Connexion / inscription ================= */
@@ -479,6 +501,8 @@ function viewHome() {
 }
 
 document.addEventListener('click', e => {
+  const bk = e.target.closest('a.back');
+  if (bk && navStack.length > 1 && navStack[navStack.length - 2] === bk.getAttribute('href')) { e.preventDefault(); if (bk.id === 'cancelProg') draft = null; history.back(); return; }
   const go = e.target.closest('[data-go]');
   if (go) { e.preventDefault(); closeModal(); location.hash = go.dataset.go; return; }
   const st = e.target.closest('[data-start]');
